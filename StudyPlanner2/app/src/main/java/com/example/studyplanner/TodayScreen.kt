@@ -1,9 +1,13 @@
 package com.example.studyplanner
 
+
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,15 +34,36 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun TodayRoute(viewModel: TodayViewModel = viewModel()) {
+
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val isFocusMode = rememberAirplaneModeOn()
+
+    AskNotificationPermission()
+
     TodayScreen(
         uiState = uiState,
-        onAddTask = { title -> viewModel.onAddTask(title) },
-        onDeleteTask = { task -> viewModel.onDeleteTask(task) },
+        isFocusMode = isFocusMode,
+
+        onAddTask = { title ->
+            viewModel.onAddTask(title)
+        },
+
         onTaskCheckedChange = { task, done ->
             viewModel.onTaskCheckedChange(task, done)
         },
-        onMessageShown = { viewModel.onMessageShown() }
+
+        onDeleteTask = { task ->
+            viewModel.onDeleteTask(task)
+        },
+
+        onMessageShown = {
+            viewModel.onMessageShown()
+        },
+
+        onRemindMe = {
+            viewModel.onRemindMe()
+        }
     )
 }
 
@@ -46,34 +71,62 @@ fun TodayRoute(viewModel: TodayViewModel = viewModel()) {
 fun TaskRow(
     task: StudyTask,
     onCheckedChange: (StudyTask, Boolean) -> Unit,
-    onDelete: (StudyTask) -> Unit
+    onDeleteTask: (StudyTask) -> Unit
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
         Checkbox(
             checked = task.isDone,
-            onCheckedChange = { done -> onCheckedChange(task, done) }
+            onCheckedChange = { done ->
+                onCheckedChange(task, done)
+            }
         )
-        Column(Modifier.weight(1f)) {
+
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
             Text(task.title)
-            Text(task.course, style = MaterialTheme.typography.bodySmall)
+
+            Text(
+                task.course,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
-        TextButton(onClick = { onDelete(task) }) { Text("Delete") }
+
+        TextButton(
+            onClick = {
+                onDeleteTask(task)
+            }
+        ) {
+            Text("Delete")
+        }
     }
 }
 
 @Composable
 fun TodayScreen(
     uiState: TodayUiState,
+    isFocusMode: Boolean,
     onAddTask: (String) -> Unit,
-    onDeleteTask: (StudyTask) -> Unit,
     onTaskCheckedChange: (StudyTask, Boolean) -> Unit,
-    onMessageShown: () -> Unit
+    onDeleteTask: (StudyTask) -> Unit,
+    onMessageShown: () -> Unit,
+    onRemindMe: () -> Unit
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
+
+    val snackbarHostState = remember {
+        SnackbarHostState()
+    }
+
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.message) {
+
         val message = uiState.message
+
         if (message != null) {
             snackbarHostState.showSnackbar(message)
             onMessageShown()
@@ -81,26 +134,79 @@ fun TodayScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = {
+            SnackbarHost(snackbarHostState)
+        }
     ) { innerPadding ->
-        Column(Modifier.padding(innerPadding).padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Today", Modifier.weight(1f),
-                    style = MaterialTheme.typography.headlineMedium)
-                TextButton(onClick = {
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            "Tick a task when you finish it")
+
+        Column(
+            Modifier
+                .padding(innerPadding)
+                .padding(16.dp)
+        ) {
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Text(
+                    "Today",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+
+                TextButton(
+                    onClick = onRemindMe
+                ) {
+                    Text("Remind me")
+                }
+
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Tick a task when you finish it"
+                            )
+                        }
                     }
-                }) { Text("Help") }
+                ) {
+                    Text("Help")
+                }
             }
+
+            if (isFocusMode) {
+
+                Card(
+                    Modifier.fillMaxWidth()
+                ) {
+
+                    Text(
+                        "Focus mode: airplane mode is on. No distractions!",
+                        Modifier.padding(12.dp)
+                    )
+                }
+            }
+
             AddTaskRow(onAddTask)
+
             when {
-                uiState.isLoading -> CircularProgressIndicator()
-                uiState.tasks.isEmpty() ->
+
+                uiState.isLoading -> {
+                    CircularProgressIndicator()
+                }
+
+                uiState.tasks.isEmpty() -> {
                     Text("No tasks yet. Add your first one above.")
-                else -> uiState.tasks.forEach { task ->
-                    TaskRow(task, onTaskCheckedChange, onDeleteTask)
+                }
+
+                else -> {
+                    uiState.tasks.forEach { task ->
+                        TaskRow(
+                            task = task,
+                            onCheckedChange = onTaskCheckedChange,
+                            onDeleteTask = onDeleteTask
+                        )
+                    }
                 }
             }
         }
@@ -108,20 +214,37 @@ fun TodayScreen(
 }
 
 @Composable
-fun AddTaskRow(onAddTask: (String) -> Unit) {
-    var newTitle by rememberSaveable { mutableStateOf("") }
+fun AddTaskRow(
+    onAddTask: (String) -> Unit
+) {
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    var newTitle by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
         OutlinedTextField(
             value = newTitle,
-            onValueChange = { newTitle = it },
-            label = { Text("New task") },
+            onValueChange = {
+                newTitle = it
+            },
+            label = {
+                Text("New task")
+            },
             singleLine = true,
             modifier = Modifier.weight(1f)
         )
-        Button(onClick = {
-            onAddTask(newTitle)
-            newTitle = ""
-        }) { Text("Add") }
+
+        Button(
+            onClick = {
+                onAddTask(newTitle)
+                newTitle = ""
+            }
+        ) {
+            Text("Add")
+        }
     }
 }

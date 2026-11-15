@@ -21,4 +21,7 @@ interface StudyTaskDao {
 
     @Delete
     suspend fun delete(task: StudyTask)
+    // Read once (not watched): how many tasks are not done?
+    @Query("SELECT COUNT(*) FROM study_tasks WHERE is_done = 0")
+    suspend fun countUnfinished(): Int
 }
